@@ -17,3 +17,27 @@ Build, install and signing are described in [README.md](README.md).
   plan that still applies is in a doc or in the program's decisions in force.
 - A merge that reports a modify/delete conflict on a scratch file: copy the file aside, `git rm --cached`
   it, then put the copy back.
+
+## Issues and discovered work
+
+The backlog is GitHub Issues, never a checked-in file.
+
+```bash
+Scripts/ledger.sh search <term>   # prior art, open and closed
+Scripts/ledger.sh status          # open count from the local mirror
+gh issue create --label kind/backlog --label confidence/lead --title "..." --body "..."
+```
+
+- Search with `Scripts/ledger.sh search` before filing. It greps a local mirror of every issue, so it
+  finds identifiers that GitHub's tokenized search misses. A closed hit usually means the item was
+  already investigated, with the reason on record.
+- Work you notice but do not do becomes an issue before you carry on. Do not widen the change in
+  progress to absorb it.
+- Use `kind/backlog`, or `kind/roadmap` for anything that needs a design spec. Every backlog item
+  carries one `confidence/*` label: `verified` (checked against the code), `lead` (not yet checked) or
+  `authored` (written deliberately with the context). No workflow enforces it, so apply it when
+  filing. Priority is a `priority/*` label, `medium` by default.
+- Close resolved work with `Closes #N` in the resolving commit. A declined item gets
+  `confidence/refuted` and a written reason, then closes as not planned. Never delete an issue.
+- `Scripts/sync-labels.sh` owns the label set. Edit it and re-run it instead of changing labels by
+  hand.
