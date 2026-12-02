@@ -10,7 +10,9 @@ final class BatteryMonitor: ObservableObject {
     @Published var status = "Starting…"
     @Published var lastUpdated: Date?
 
-    private var registry = DeviceRegistry()
+    // HID++ replies occasionally drop, so one missed scan doesn't mean the mouse is asleep.
+    private var registry = DeviceRegistry(missesBeforeOffline: 2)
+    private var scanning = false
     private let hid = HIDPP()
     private let settings: AppSettings
     private var timer: Timer?
@@ -125,11 +127,15 @@ final class BatteryMonitor: ObservableObject {
     }
 
     func refresh() {
+        // Dropped rather than queued behind HIDPP's lock: the scan in progress is just as fresh.
+        guard !scanning else { return }
+        scanning = true
         status = "Reading…"
         let hid = self.hid
         Task.detached {
             let scan = hid.scanAll()
             await MainActor.run {
+                self.scanning = false
                 self.registry.merge(scan: scan, now: Date())
                 self.devices = self.registry.sorted
                 self.primary = self.registry.primary(favouriteID: self.settings.favouriteDeviceID)

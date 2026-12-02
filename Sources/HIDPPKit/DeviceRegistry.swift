@@ -1,8 +1,6 @@
 import Foundation
 
-/// A device the app is tracking, with the online/last-known dimension layered on top of a
-/// raw `DeviceReading`. When a device drops out of a scan we keep its last values and flip
-/// `isOnline` to false, so the menu-bar primary can show a dimmed last-known reading.
+/// A tracked device: its latest reading, whether it is online, and last-known values while offline.
 public struct RegisteredDevice: Identifiable, Equatable, Sendable {
     public let id: String
     public var name: String
@@ -18,14 +16,20 @@ public struct RegisteredDevice: Identifiable, Equatable, Sendable {
 public struct DeviceRegistry {
     public private(set) var devices: [RegisteredDevice] = []
 
-    public init() {}
+    /// Consecutive scans a device must miss before it shows offline, at least 1.
+    public let missesBeforeOffline: Int
+    private var misses: [String: Int] = [:]
 
-    /// Upsert every scanned device as online; mark any tracked device absent from this scan
-    /// offline while keeping its last-known values.
+    public init(missesBeforeOffline: Int = 1) {
+        self.missesBeforeOffline = max(1, missesBeforeOffline)
+    }
+
+    /// Upserts scanned devices as online and marks a device offline after `missesBeforeOffline` misses in a row.
     public mutating func merge(scan: [DeviceReading], now: Date) {
         let scannedIDs = Set(scan.map(\.id))
 
         for reading in scan {
+            misses[reading.id] = 0
             if let i = devices.firstIndex(where: { $0.id == reading.id }) {
                 devices[i].name = reading.name
                 devices[i].percent = reading.percent
@@ -42,7 +46,11 @@ public struct DeviceRegistry {
         }
 
         for i in devices.indices where !scannedIDs.contains(devices[i].id) {
-            devices[i].isOnline = false   // keep percent/state/lastSeen as last-known
+            let id = devices[i].id
+            misses[id, default: 0] += 1
+            if misses[id, default: 0] >= missesBeforeOffline {
+                devices[i].isOnline = false
+            }
         }
     }
 
