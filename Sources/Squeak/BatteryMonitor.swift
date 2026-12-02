@@ -10,7 +10,7 @@ final class BatteryMonitor: ObservableObject {
     @Published var status = "Starting…"
     @Published var lastUpdated: Date?
 
-    // One missed scan isn't enough to call the mouse asleep; require two in a row.
+    // HID++ replies occasionally drop, so one missed scan doesn't mean the mouse is asleep.
     private var registry = DeviceRegistry(missesBeforeOffline: 2)
     private var scanning = false
     private let hid = HIDPP()
@@ -127,9 +127,7 @@ final class BatteryMonitor: ObservableObject {
     }
 
     func refresh() {
-        // HIDPP keeps per-request state (slot, target device, pending reply), so two scans at
-        // once corrupt each other and a half-failed scan marks the mouse "asleep". Only ever
-        // run one; a refresh requested mid-scan is dropped (the running one is just as fresh).
+        // Dropped rather than queued behind HIDPP's lock: the scan in progress is just as fresh.
         guard !scanning else { return }
         scanning = true
         status = "Reading…"

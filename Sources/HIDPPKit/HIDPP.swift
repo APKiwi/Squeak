@@ -83,6 +83,8 @@ public final class HIDPP: @unchecked Sendable {
 
     // request/response synchronisation
     private let lock = NSLock()
+    /// Runs one public operation at a time; recursive because the entry points call `rescan()`.
+    private let operationLock = NSRecursiveLock()
     private var responseSem = DispatchSemaphore(value: 0)
     private var expectedFeature: UInt8 = 0xFF
     private var expectedDeviceIndex: UInt8 = 0xFF
@@ -105,6 +107,7 @@ public final class HIDPP: @unchecked Sendable {
     // MARK: - Setup
 
     public func start() {
+        operationLock.lock(); defer { operationLock.unlock() }
         armManager()
         rescan()
     }
@@ -113,6 +116,7 @@ public final class HIDPP: @unchecked Sendable {
     /// Doesn't enumerate — that's `rescan()`. Split out so we can re-scan later without
     /// recreating the manager.
     public func armManager() {
+        operationLock.lock(); defer { operationLock.unlock() }
         let mgr = IOHIDManagerCreate(kCFAllocatorDefault, IOOptionBits(kIOHIDOptionsTypeNone))
         let match: [String: Any] = [
             kIOHIDVendorIDKey as String: kVendorLogitech,
@@ -130,6 +134,7 @@ public final class HIDPP: @unchecked Sendable {
     /// We enumerate synchronously rather than via the manager's dispatch applier:
     /// registering a per-device input callback inside the manager applier traps in IOKit.
     public func rescan() {
+        operationLock.lock(); defer { operationLock.unlock() }
         guard let mgr = manager else { return }
         guard let set = IOHIDManagerCopyDevices(mgr) as? Set<IOHIDDevice>, !set.isEmpty else {
             log("rescan: no Logitech HID++ devices found yet")
@@ -141,7 +146,10 @@ public final class HIDPP: @unchecked Sendable {
                       : "rescan: already tracking \(devices.count) HID++ device(s)")
     }
 
-    public var deviceCount: Int { devices.count }
+    public var deviceCount: Int {
+        operationLock.lock(); defer { operationLock.unlock() }
+        return devices.count
+    }
 
     /// Probe/test seam. Reproduces the post-sleep/wake state where our captured device
     /// refs have gone stale: appends a real but un-opened HID device that is NOT part of
@@ -150,6 +158,7 @@ public final class HIDPP: @unchecked Sendable {
     /// USB re-enumeration replaced with a new-identity object). Returns false if the machine
     /// has no spare HID device to borrow. Not used by the app.
     public func injectStaleDeviceForTesting() -> Bool {
+        operationLock.lock(); defer { operationLock.unlock() }
         let probe = IOHIDManagerCreate(kCFAllocatorDefault, IOOptionBits(kIOHIDOptionsTypeNone))
         IOHIDManagerSetDeviceMatching(probe, nil)  // match everything
         guard let all = IOHIDManagerCopyDevices(probe) as? Set<IOHIDDevice> else { return false }
@@ -287,6 +296,7 @@ public final class HIDPP: @unchecked Sendable {
     // MARK: - Public
 
     public func readBattery() -> Result<BatteryReading, BatteryError> {
+        operationLock.lock(); defer { operationLock.unlock() }
         // The receiver can enumerate after we launch — notably as a login item that
         // starts before the USB HID stack is up. Re-scan when we have nothing rather
         // than staying stuck forever on the empty launch-time snapshot.
@@ -405,6 +415,7 @@ public final class HIDPP: @unchecked Sendable {
     /// device we get the battery, a friendly name (feature 0x0005), and a stable id from the
     /// unit id (feature 0x0003), falling back to "P:<pid>:<slot>". Deduped by id.
     public func scanAll() -> [DeviceReading] {
+        operationLock.lock(); defer { operationLock.unlock() }
         if devices.isEmpty { rescan() }
         let out = scanAllOnce()
         if !out.isEmpty { return out }
@@ -443,9 +454,8 @@ public final class HIDPP: @unchecked Sendable {
 
                 let name = featureIndex(of: 0x0005).flatMap { deviceName(featureIndex: $0) }
                     ?? receiverLabel(pid)
-                // Reuse the unit id we learned for this receiver+slot if this read of it fails,
-                // so one timed-out lookup can't spawn a duplicate "P:" device (and leave the
-                // real one looking asleep).
+                // A timed-out unit-id read would otherwise list the mouse again under a P: id
+                // and leave the favourite looking asleep.
                 let slotKey = String(format: "%04X:%02X", pid, slot)
                 let id: String
                 if let u = featureIndex(of: 0x0003).flatMap({ unitID(featureIndex: $0) }) {
@@ -473,6 +483,7 @@ public final class HIDPP: @unchecked Sendable {
     /// at which slot, plus its battery % and charge state. Used to tell whether the mouse
     /// is connected through the Powerplay mat or a different receiver.
     public func diagnose() -> String {
+        operationLock.lock(); defer { operationLock.unlock() }
         guard !devices.isEmpty else { return "No Logitech receivers found on USB." }
         var lines: [String] = []
         for (i, dev) in devices.enumerated() {

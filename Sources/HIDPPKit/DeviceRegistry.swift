@@ -1,8 +1,6 @@
 import Foundation
 
-/// A device the app is tracking, with the online/last-known dimension layered on top of a
-/// raw `DeviceReading`. When a device drops out of a scan we keep its last values and flip
-/// `isOnline` to false, so the menu-bar primary can show a dimmed last-known reading.
+/// A tracked device: its latest reading, whether it is online, and last-known values while offline.
 public struct RegisteredDevice: Identifiable, Equatable, Sendable {
     public let id: String
     public var name: String
@@ -18,8 +16,7 @@ public struct RegisteredDevice: Identifiable, Equatable, Sendable {
 public struct DeviceRegistry {
     public private(set) var devices: [RegisteredDevice] = []
 
-    /// Consecutive scans a device must be missing from before it's shown offline. 1 = the
-    /// first miss (original behaviour); the app uses 2 so one flaky read doesn't say "asleep".
+    /// Consecutive scans a device must miss before it shows offline, at least 1.
     public let missesBeforeOffline: Int
     private var misses: [String: Int] = [:]
 
@@ -27,8 +24,7 @@ public struct DeviceRegistry {
         self.missesBeforeOffline = max(1, missesBeforeOffline)
     }
 
-    /// Upsert every scanned device as online; mark any tracked device absent from this scan
-    /// offline while keeping its last-known values.
+    /// Upserts scanned devices as online and marks a device offline after `missesBeforeOffline` misses in a row.
     public mutating func merge(scan: [DeviceReading], now: Date) {
         let scannedIDs = Set(scan.map(\.id))
 
@@ -53,7 +49,7 @@ public struct DeviceRegistry {
             let id = devices[i].id
             misses[id, default: 0] += 1
             if misses[id, default: 0] >= missesBeforeOffline {
-                devices[i].isOnline = false   // keep percent/state/lastSeen as last-known
+                devices[i].isOnline = false
             }
         }
     }
