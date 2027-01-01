@@ -12,4 +12,5 @@ fi
 
 # pre-commit: keep superpowers scratch untracked and unreferenced (Scripts/check-scratch.sh).
 # Wired with: git config core.hooksPath .githooks
+sh Scripts/check-agent-instructions.sh
 exec sh Scripts/check-scratch.sh

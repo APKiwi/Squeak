@@ -1,6 +1,16 @@
 # Squeak contributor instructions
 
-Build, install and signing are described in [README.md](README.md).
+## Routing
+
+| Task | Go To |
+| --- | --- |
+| Build, install and signing | [README.md](README.md) |
+| Resume a program | [docs/programs/README.md](docs/programs/README.md) |
+| App, battery monitoring and settings | `Sources/Squeak` |
+| HID++ devices and diagnostics | `Sources/HIDPPKit`, `Sources/squeakprobe` |
+| Repository checks | `.githooks/pre-commit`, `.github/workflows/agent-instructions.yml` |
+
+The pre-commit hook and CI check the root instruction files and routing. The check requires Node.js 22 or newer.
 
 ## Code comments
 
@@ -19,11 +29,11 @@ the rest alone.
   with each reason or gotcha next to the behaviour it explains. Delete superseded text, git history is the
   archive. Never name a doc by date.
 - Long-running program state lives in the owner's program store. Read it with gauge:program_get,
-  using the old tracker basename as its id when resuming. Follow docs/programs/README.md. Never commit
+  using the old tracker basename as its id when resuming. Follow the program guide. Never commit
   program state under docs/programs/.
 - Specs, plans, subagent ledgers and brainstorm output under `docs/superpowers/` and `.superpowers/` are
   local scratch. They are never committed, and no tracked file names a file inside them, whatever a skill
-  says. `scripts/check-scratch.sh` enforces this.
+  says. `Scripts/check-scratch.sh` enforces this.
 - A branch is not done until the docs describe its behaviour and every ruling, reason or gotcha from its
   plan that still applies is in a doc or in the program's decisions in force.
 - A merge that reports a modify/delete conflict on a scratch file: copy the file aside, `git rm --cached`
